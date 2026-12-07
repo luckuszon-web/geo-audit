@@ -1,0 +1,13 @@
+{
+  "name": "geo-audit",
+  "version": "1.0.0",
+  "description": "GEO Audit CLI – analysér AI-crawler-synlighed for en liste af URL'er",
+  "bin": { "geo-audit": "./audit.js" },
+  "scripts": {
+    "audit": "node audit.js"
+  },
+  "dependencies": {
+    "playwright": ">=1.40.0"
+  },
+  "engines": { "node": ">=18" }
+}
