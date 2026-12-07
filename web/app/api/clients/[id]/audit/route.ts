@@ -24,6 +24,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       findings: r.findings as [1 | 2 | 3, string][],
       llmsTxt: r.llmsTxt ?? false,
       analyzedUrls: data.analyzedUrls ?? [],
+      headings: [data.home, ...data.pages].flatMap(p => p?.headingTexts ?? []),
     };
 
     client.audits.push(audit);

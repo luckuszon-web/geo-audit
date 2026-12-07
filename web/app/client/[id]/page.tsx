@@ -43,6 +43,7 @@ function ActionBtn({
 
 function RecCard({ rec, clientId, onUpdate }: { rec: Recommendation; clientId: string; onUpdate: () => void }) {
   const [updating, setUpdating] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   async function update(status: "approved" | "dismissed") {
     setUpdating(true);
@@ -53,6 +54,14 @@ function RecCard({ rec, clientId, onUpdate }: { rec: Recommendation; clientId: s
     });
     onUpdate();
     setUpdating(false);
+  }
+
+  function copyFAQ() {
+    const text = `**${rec.faqQuestion}**\n\n${rec.faqAnswer}`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   }
 
   const borderColor = rec.status === "approved"
@@ -91,7 +100,15 @@ function RecCard({ rec, clientId, onUpdate }: { rec: Recommendation; clientId: s
           </div>
         )}
         {rec.status === "approved" && (
-          <span className="text-xs text-emerald-600 font-medium shrink-0">✓ Godkendt</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={copyFAQ}
+              className="rounded-lg border border-slate-200 text-slate-500 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 transition-colors"
+            >
+              {copied ? "Kopieret ✓" : "Kopier"}
+            </button>
+            <span className="text-xs text-emerald-600 font-medium">✓ Godkendt</span>
+          </div>
         )}
         {rec.status === "dismissed" && (
           <span className="text-xs text-slate-400 shrink-0">Afvist</span>
@@ -240,12 +257,23 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
                 <h2 className="font-semibold text-slate-800 mb-3">Historik</h2>
                 <div className="space-y-1">
-                  {[...client.audits].reverse().map((a, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-slate-400 text-xs">{new Date(a.date).toLocaleDateString("da-DK")}</span>
-                      <span className={`font-semibold ${a.total >= 70 ? "text-emerald-600" : a.total >= 40 ? "text-amber-600" : "text-red-600"}`}>{a.total}/100</span>
-                    </div>
-                  ))}
+                  {[...client.audits].reverse().map((a, i, arr) => {
+                    const prev = arr[i + 1];
+                    const delta = prev ? a.total - prev.total : null;
+                    return (
+                      <div key={i} className="flex items-center justify-between text-sm">
+                        <span className="text-slate-400 text-xs">{new Date(a.date).toLocaleDateString("da-DK")}</span>
+                        <div className="flex items-center gap-2">
+                          {delta !== null && (
+                            <span className={`text-xs font-mono ${delta > 0 ? "text-emerald-500" : delta < 0 ? "text-red-400" : "text-slate-300"}`}>
+                              {delta > 0 ? `+${delta}` : delta}
+                            </span>
+                          )}
+                          <span className={`font-semibold ${a.total >= 70 ? "text-emerald-600" : a.total >= 40 ? "text-amber-600" : "text-red-600"}`}>{a.total}/100</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

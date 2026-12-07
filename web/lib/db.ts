@@ -15,6 +15,7 @@ export type AuditResult = {
   findings: [1 | 2 | 3, string][];
   llmsTxt: boolean;
   analyzedUrls?: string[];
+  headings?: string[];
 };
 
 export type GSCQuery = {

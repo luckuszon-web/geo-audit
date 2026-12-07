@@ -14,8 +14,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   try {
-    const existingHeadings: string[] = client.audits.at(-1)?.findings
-      .map(f => f[1]) ?? [];
+    const existingHeadings: string[] = client.audits.at(-1)?.headings ?? [];
 
     const gaps = findGaps(client.gscData, existingHeadings);
     if (!gaps.length) {

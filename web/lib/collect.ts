@@ -96,6 +96,7 @@ function analyzePage(html: string, url: string, siteHost: string) {
   const bodyText = (d.querySelector("body")?.text ?? "").replace(/\s+/g, " ").trim();
 
   const hs = d.querySelectorAll("h1,h2,h3");
+  const headingTexts = hs.map(h => h.text.trim()).filter(Boolean);
   const extLinks = d.querySelectorAll("a[href]")
     .map(a => { try { return new URL(a.getAttribute("href") ?? "", url); } catch { return null; } })
     .filter((u): u is URL => !!u && u.protocol.startsWith("http") && u.host.replace(/^www\./, "") !== siteHost
@@ -111,6 +112,7 @@ function analyzePage(html: string, url: string, siteHost: string) {
     og: !!(d.querySelector('meta[property="og:title"]')),
     h1: d.querySelectorAll("h1").length,
     h2: d.querySelectorAll("h2").length,
+    headingTexts,
     questionHeadings: hs.filter(h => /\?\s*$/.test(h.text.trim())).length,
     words: bodyText ? bodyText.split(" ").length : 0,
     numbers: (bodyText.match(/\b\d+([.,]\d+)?\s?(%|kr|år|m2|m²|kvm|timer|kunder|projekter)/gi) ?? []).length,
