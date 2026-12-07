@@ -159,9 +159,10 @@ export async function collect(inputUrl: string) {
 
   // 4. op til 5 undersider fra sitemap
   const pages = [];
+  const analyzedUrls: string[] = [home.url || origin];
   for (const u of p.locs.filter(u => { try { const x = new URL(u); return x.host.replace(/^www\./, "") === siteHost && x.pathname !== "/"; } catch { return false; } }).slice(0, 5)) {
     const r = await get(u);
-    if (r.status === 200) pages.push(analyzePage(r.text, u, siteHost));
+    if (r.status === 200) { pages.push(analyzePage(r.text, u, siteHost)); analyzedUrls.push(u); }
   }
 
   // 5. llms.txt
@@ -173,6 +174,6 @@ export async function collect(inputUrl: string) {
     llmsTxt,
     canonicalHost: homeA?.canonicalHost ?? null,
     badAlt: homeA?.badAlt ?? 0,
-    home: homeA, pages,
+    home: homeA, pages, analyzedUrls,
   };
 }

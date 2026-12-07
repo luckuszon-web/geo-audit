@@ -1,0 +1,22 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exchangeCode } from "@/lib/gsc";
+
+export async function GET(req: NextRequest) {
+  const code = req.nextUrl.searchParams.get("code");
+  const error = req.nextUrl.searchParams.get("error");
+
+  if (error) {
+    return NextResponse.redirect(new URL("/?gsc=error", req.url));
+  }
+  if (!code) {
+    return NextResponse.redirect(new URL("/?gsc=missing", req.url));
+  }
+
+  try {
+    await exchangeCode(code);
+    return NextResponse.redirect(new URL("/?gsc=ok", req.url));
+  } catch (e) {
+    console.error("OAuth callback fejl:", e);
+    return NextResponse.redirect(new URL("/?gsc=error", req.url));
+  }
+}
