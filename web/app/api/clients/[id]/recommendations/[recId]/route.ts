@@ -6,7 +6,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; recId: string }> }
 ) {
   const { id, recId } = await params;
-  const client = getClient(id);
+  const client = await getClient(id);
   if (!client) return NextResponse.json({ error: "ikke fundet" }, { status: 404 });
 
   const { status } = await req.json();
@@ -18,6 +18,6 @@ export async function PATCH(
   if (!rec) return NextResponse.json({ error: "anbefaling ikke fundet" }, { status: 404 });
 
   rec.status = status;
-  saveClient(client);
+  await saveClient(client);
   return NextResponse.json({ ok: true });
 }

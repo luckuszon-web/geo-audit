@@ -1,4 +1,4 @@
-import { getDB, saveTokens } from "./db";
+import { getTokens, saveTokens } from "./db";
 import type { GSCQuery } from "./db";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -17,17 +17,13 @@ async function refreshAccessToken(refreshToken: string): Promise<string> {
   });
   if (!r.ok) throw new Error("Token-fornyelse fejlede: " + r.status);
   const data = await r.json();
-  const tokens = getDB().googleTokens!;
-  saveTokens({
-    ...tokens,
-    access_token: data.access_token,
-    expiry: Date.now() + data.expires_in * 1000,
-  });
+  const tokens = (await getTokens())!;
+  await saveTokens({ ...tokens, access_token: data.access_token, expiry: Date.now() + data.expires_in * 1000 });
   return data.access_token;
 }
 
 async function getAccessToken(): Promise<string> {
-  const tokens = getDB().googleTokens;
+  const tokens = await getTokens();
   if (!tokens) throw new Error("Google Search Console ikke forbundet");
   if (Date.now() < tokens.expiry - 60_000) return tokens.access_token;
   return refreshAccessToken(tokens.refresh_token);
@@ -52,44 +48,24 @@ export async function fetchGSCQueries(property: string, days = 90): Promise<GSCQ
     `${GSC_API}/${encodeURIComponent(property)}/searchAnalytics/query`,
     {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        startDate,
-        endDate,
-        dimensions: ["query"],
-        rowLimit: 100,
-        dataState: "final",
-      }),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ startDate, endDate, dimensions: ["query"], rowLimit: 100, dataState: "final" }),
     }
   );
-  if (!r.ok) {
-    const err = await r.text();
-    throw new Error(`GSC-forespørgsel fejlede (${r.status}): ${err}`);
-  }
+  if (!r.ok) throw new Error(`GSC-forespørgsel fejlede (${r.status}): ${await r.text()}`);
   const data = await r.json();
   return (data.rows ?? []).map((row: { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }) => ({
-    query: row.keys[0],
-    clicks: row.clicks,
-    impressions: row.impressions,
-    ctr: row.ctr,
-    position: row.position,
+    query: row.keys[0], clicks: row.clicks, impressions: row.impressions, ctr: row.ctr, position: row.position,
   }));
 }
 
 export function detectGSCProperty(url: string, properties: string[]): string | null {
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");
-    return (
-      properties.find(p => p.includes(host)) ??
-      properties.find(p => p.replace(/^(https?:\/\/)?(www\.)?/, "").startsWith(host)) ??
-      null
-    );
-  } catch {
-    return null;
-  }
+    return properties.find(p => p.includes(host))
+      ?? properties.find(p => p.replace(/^(https?:\/\/)?(www\.)?/, "").startsWith(host))
+      ?? null;
+  } catch { return null; }
 }
 
 export function getAuthUrl(): string {
@@ -127,7 +103,7 @@ export async function exchangeCode(code: string): Promise<void> {
     if (me.ok) email = (await me.json()).email;
   } catch {}
 
-  saveTokens({
+  await saveTokens({
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     expiry: Date.now() + data.expires_in * 1000,

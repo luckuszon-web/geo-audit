@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const client = getClient(id);
+  const client = await getClient(id);
   if (!client) return NextResponse.json({ error: "ikke fundet" }, { status: 404 });
   if (!client.gscData?.length) {
     return NextResponse.json({ error: "Hent GSC-data først" }, { status: 400 });
@@ -22,12 +22,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ ok: true, generated: 0, message: "Ingen gab fundet" });
     }
 
-    const drafts = await generateFAQDrafts(
-      client.url,
-      client.name,
-      gaps,
-      existingHeadings
-    );
+    const drafts = await generateFAQDrafts(client.url, client.name, gaps, existingHeadings);
 
     const existingQueries = new Set(client.recommendations.map(r => r.query));
     const newRecs: Recommendation[] = drafts
@@ -45,7 +40,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       }));
 
     client.recommendations.unshift(...newRecs);
-    saveClient(client);
+    await saveClient(client);
 
     return NextResponse.json({ ok: true, generated: newRecs.length });
   } catch (e) {

@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const client = getClient(id);
+  const client = await getClient(id);
   if (!client) return NextResponse.json({ error: "ikke fundet" }, { status: 404 });
 
   try {
@@ -27,9 +27,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     };
 
     client.audits.push(audit);
-    // Behold maks 12 audits
     if (client.audits.length > 12) client.audits = client.audits.slice(-12);
-    saveClient(client);
+    await saveClient(client);
 
     return NextResponse.json({ ok: true, audit });
   } catch (e) {

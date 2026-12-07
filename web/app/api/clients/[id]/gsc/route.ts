@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClient, saveClient } from "@/lib/db";
+import { getClient, saveClient, getTokens } from "@/lib/db";
 import { fetchGSCQueries, listGSCProperties, detectGSCProperty } from "@/lib/gsc";
-import { getDB } from "@/lib/db";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const client = getClient(id);
+  const client = await getClient(id);
   if (!client) return NextResponse.json({ error: "ikke fundet" }, { status: 404 });
 
-  const tokens = getDB().googleTokens;
+  const tokens = await getTokens();
   if (!tokens) return NextResponse.json({ error: "Google Search Console ikke forbundet" }, { status: 400 });
 
   try {
-    // Auto-detect GSC property hvis ikke sat
     if (!client.gscProperty) {
       const properties = await listGSCProperties();
       const detected = detectGSCProperty(client.url, properties);
@@ -31,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const queries = await fetchGSCQueries(client.gscProperty, days);
     client.gscData = queries;
     client.gscFetchedAt = new Date().toISOString();
-    saveClient(client);
+    await saveClient(client);
 
     return NextResponse.json({ ok: true, queries: queries.length, property: client.gscProperty });
   } catch (e) {

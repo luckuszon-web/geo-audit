@@ -1,7 +1,4 @@
-import fs from "fs";
-import path from "path";
-
-const DB_PATH = path.join(process.cwd(), "data", "db.json");
+import { kv } from "@vercel/kv";
 
 export type AuditResult = {
   date: string;
@@ -47,51 +44,43 @@ export type Client = {
   recommendations: Recommendation[];
 };
 
-export type DB = {
-  clients: Client[];
-  googleTokens: {
-    access_token: string;
-    refresh_token: string;
-    expiry: number;
-    email?: string;
-  } | null;
+export type GoogleTokens = {
+  access_token: string;
+  refresh_token: string;
+  expiry: number;
+  email?: string;
 };
 
-function read(): DB {
-  try {
-    return JSON.parse(fs.readFileSync(DB_PATH, "utf8"));
-  } catch {
-    return { clients: [], googleTokens: null };
-  }
+// KV keys
+const CLIENTS_KEY = "geo:clients";
+const TOKENS_KEY = "geo:tokens";
+
+export async function getClients(): Promise<Client[]> {
+  return (await kv.get<Client[]>(CLIENTS_KEY)) ?? [];
 }
 
-function write(db: DB) {
-  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+export async function getClient(id: string): Promise<Client | null> {
+  const clients = await getClients();
+  return clients.find(c => c.id === id) ?? null;
 }
 
-export function getDB(): DB { return read(); }
-
-export function getClient(id: string): Client | null {
-  return read().clients.find(c => c.id === id) ?? null;
+export async function saveClient(client: Client): Promise<void> {
+  const clients = await getClients();
+  const idx = clients.findIndex(c => c.id === client.id);
+  if (idx === -1) clients.push(client);
+  else clients[idx] = client;
+  await kv.set(CLIENTS_KEY, clients);
 }
 
-export function saveClient(client: Client) {
-  const db = read();
-  const idx = db.clients.findIndex(c => c.id === client.id);
-  if (idx === -1) db.clients.push(client);
-  else db.clients[idx] = client;
-  write(db);
+export async function deleteClient(id: string): Promise<void> {
+  const clients = await getClients();
+  await kv.set(CLIENTS_KEY, clients.filter(c => c.id !== id));
 }
 
-export function deleteClient(id: string) {
-  const db = read();
-  db.clients = db.clients.filter(c => c.id !== id);
-  write(db);
+export async function getTokens(): Promise<GoogleTokens | null> {
+  return kv.get<GoogleTokens>(TOKENS_KEY);
 }
 
-export function saveTokens(tokens: DB["googleTokens"]) {
-  const db = read();
-  db.googleTokens = tokens;
-  write(db);
+export async function saveTokens(tokens: GoogleTokens): Promise<void> {
+  await kv.set(TOKENS_KEY, tokens);
 }

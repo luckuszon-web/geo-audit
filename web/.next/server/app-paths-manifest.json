@@ -1,15 +1,15 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
   "/api/auth/callback/route": "app/api/auth/callback/route.js",
   "/api/auth/google/route": "app/api/auth/google/route.js",
   "/api/clients/[id]/gsc/route": "app/api/clients/[id]/gsc/route.js",
   "/api/clients/[id]/recommendations/[recId]/route": "app/api/clients/[id]/recommendations/[recId]/route.js",
-  "/api/clients/route": "app/api/clients/route.js",
   "/api/clients/[id]/route": "app/api/clients/[id]/route.js",
+  "/_not-found/page": "app/_not-found/page.js",
   "/api/gsc-properties/route": "app/api/gsc-properties/route.js",
+  "/api/clients/route": "app/api/clients/route.js",
   "/api/audit/route": "app/api/audit/route.js",
   "/api/clients/[id]/audit/route": "app/api/clients/[id]/audit/route.js",
   "/api/clients/[id]/generate/route": "app/api/clients/[id]/generate/route.js",
-  "/page": "app/page.js",
-  "/client/[id]/page": "app/client/[id]/page.js"
+  "/client/[id]/page": "app/client/[id]/page.js",
+  "/page": "app/page.js"
 }

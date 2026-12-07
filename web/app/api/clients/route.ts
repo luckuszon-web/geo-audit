@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDB, saveClient } from "@/lib/db";
+import { getClients, saveClient } from "@/lib/db";
 import type { Client } from "@/lib/db";
 
-export function GET() {
-  const db = getDB();
-  return NextResponse.json(db.clients.map(c => ({
+export async function GET() {
+  const clients = await getClients();
+  return NextResponse.json(clients.map(c => ({
     id: c.id,
     name: c.name,
     url: c.url,
@@ -35,6 +35,6 @@ export async function POST(req: NextRequest) {
     gscFetchedAt: null,
     recommendations: [],
   };
-  saveClient(client);
+  await saveClient(client);
   return NextResponse.json(client, { status: 201 });
 }
