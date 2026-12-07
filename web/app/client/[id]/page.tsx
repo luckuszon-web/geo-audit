@@ -163,12 +163,22 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
   const [competitorUrl, setCompetitorUrl] = useState("");
   const [compRunning, setCompRunning] = useState(false);
   const [compResult, setCompResult] = useState<CompetitorResult | null>(null);
+  const [planRunning, setPlanRunning] = useState(false);
+  const [actionPlan, setActionPlan] = useState<string | null>(null);
+  const [schemaRunning, setSchemaRunning] = useState(false);
+  const [schemaHtml, setSchemaHtml] = useState<string | null>(null);
+  const [schemaCopied, setSchemaCopied] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesSaved, setNotesSaved] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   async function load() {
     const r = await fetch(`/api/clients/${id}`);
     if (!r.ok) return;
-    setClient(await r.json());
+    const data = await r.json();
+    setClient(data);
+    setNotes(data.notes ?? "");
     setLoading(false);
   }
 
@@ -204,6 +214,38 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
     if (data.ok) { flash("ok", data.message ?? data.generated + " FAQ-forslag genereret"); await load(); }
     else flash("err", data.error ?? "Generering fejlede");
     setGenRunning(false);
+  }
+
+  async function generateActionPlan() {
+    setPlanRunning(true);
+    setActionPlan(null);
+    const r = await fetch(`/api/clients/${id}/action-plan`, { method: "POST" });
+    const data = await r.json();
+    if (data.ok) setActionPlan(data.plan);
+    else flash("err", data.error ?? "Handlingsplan fejlede");
+    setPlanRunning(false);
+  }
+
+  async function generateSchema() {
+    setSchemaRunning(true);
+    setSchemaHtml(null);
+    const r = await fetch(`/api/clients/${id}/schema`, { method: "POST" });
+    const data = await r.json();
+    if (data.ok) setSchemaHtml(data.html);
+    else flash("err", data.error ?? "Schema generering fejlede");
+    setSchemaRunning(false);
+  }
+
+  async function saveNotes() {
+    setNotesSaving(true);
+    await fetch(`/api/clients/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes }),
+    });
+    setNotesSaving(false);
+    setNotesSaved(true);
+    setTimeout(() => setNotesSaved(false), 2000);
   }
 
   async function generateLlmsTxt() {
@@ -263,12 +305,9 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               onClick={generateFAQs}
               variant="primary"
             />
-            <ActionBtn
-              label="Generer llms.txt"
-              loading={llmsRunning}
-              onClick={generateLlmsTxt}
-              variant="success"
-            />
+            <ActionBtn label="Generer llms.txt" loading={llmsRunning} onClick={generateLlmsTxt} variant="success" />
+            <ActionBtn label="Handlingsplan" loading={planRunning} onClick={generateActionPlan} />
+            <ActionBtn label="Schema markup" loading={schemaRunning} onClick={generateSchema} />
           </div>
         </div>
 
@@ -348,6 +387,28 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               </div>
             )}
           </div>
+
+            {/* Bureau-noter */}
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="font-semibold text-slate-800 text-sm">Bureau-noter</h2>
+                <button
+                  onClick={saveNotes}
+                  disabled={notesSaving}
+                  className="text-xs text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-50"
+                >
+                  {notesSaved ? "Gemt ✓" : notesSaving ? "Gemmer…" : "Gem"}
+                </button>
+              </div>
+              <textarea
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                onBlur={saveNotes}
+                placeholder="Interne noter om klienten…"
+                rows={4}
+                className="w-full text-xs text-slate-600 border border-slate-100 rounded-lg p-3 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-slate-50"
+              />
+            </div>
 
           {/* Højre kolonne */}
           <div className="lg:col-span-2 space-y-5">
@@ -444,6 +505,50 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
                 </div>
               )}
             </div>
+            {/* Handlingsplan */}
+            {actionPlan && (
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+                <h2 className="font-semibold text-slate-800 mb-3">Handlingsplan</h2>
+                <div className="prose prose-sm max-w-none text-slate-600 space-y-3">
+                  {actionPlan.split(/\n(?=##)/).map((section, i) => {
+                    const lines = section.trim().split("\n");
+                    const heading = lines[0].replace(/^##\s*/, "");
+                    const body = lines.slice(1).join("\n").trim();
+                    const color = i === 0 ? "border-red-200 bg-red-50" : i === 1 ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50";
+                    return (
+                      <div key={i} className={`rounded-lg border p-4 ${color}`}>
+                        <p className="font-semibold text-slate-800 mb-2 text-sm">{heading}</p>
+                        <div className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">{body}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Schema markup */}
+            {schemaHtml && (
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="font-semibold text-slate-800">Schema markup (JSON-LD)</h2>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(schemaHtml);
+                      setSchemaCopied(true);
+                      setTimeout(() => setSchemaCopied(false), 2000);
+                    }}
+                    className="rounded-lg border border-slate-200 text-slate-500 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 transition-colors"
+                  >
+                    {schemaCopied ? "Kopieret ✓" : "Kopier"}
+                  </button>
+                </div>
+                <pre className="text-xs text-slate-600 bg-slate-50 rounded-lg p-4 whitespace-pre-wrap font-mono leading-relaxed overflow-auto max-h-80">
+                  {schemaHtml}
+                </pre>
+                <p className="text-xs text-slate-400 mt-2">Indsæt i {"<head>"} på alle sider. Udfyld felter markeret med INDSÆT.</p>
+              </div>
+            )}
+
             {/* llms.txt generator */}
             {llmsTxt && (
               <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">

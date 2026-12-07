@@ -44,6 +44,8 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState("");
 
   async function load() {
     const [cRes, gRes] = await Promise.all([
@@ -75,6 +77,19 @@ export default function Home() {
   async function deleteClient(id: string) {
     if (!confirm("Slet denne klient?")) return;
     await fetch(`/api/clients/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  async function bulkAudit() {
+    if (!confirm(`Kør GEO audit på alle ${clients.length} klienter?`)) return;
+    setBulkRunning(true);
+    for (let i = 0; i < clients.length; i++) {
+      const c = clients[i];
+      setBulkProgress(`${c.name} (${i + 1}/${clients.length})…`);
+      await fetch(`/api/clients/${c.id}/audit`, { method: "POST" });
+    }
+    setBulkProgress("");
+    setBulkRunning(false);
     await load();
   }
 
@@ -114,7 +129,19 @@ export default function Home() {
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm mb-6 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="font-semibold text-slate-800">Klienter</h2>
-            <span className="text-sm text-slate-400">{clients.length} klienter</span>
+            <div className="flex items-center gap-3">
+              {bulkProgress && <span className="text-xs text-slate-400">{bulkProgress}</span>}
+              {clients.length > 0 && (
+                <button
+                  onClick={bulkAudit}
+                  disabled={bulkRunning}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 shadow-sm transition-colors disabled:opacity-50"
+                >
+                  {bulkRunning ? "Opdaterer…" : "Opdater alle"}
+                </button>
+              )}
+              <span className="text-sm text-slate-400">{clients.length} klienter</span>
+            </div>
           </div>
 
           {loading ? (

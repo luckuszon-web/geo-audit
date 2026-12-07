@@ -48,6 +48,7 @@ export type Client = {
   gscData: GSCQuery[] | null;
   gscFetchedAt: string | null;
   recommendations: Recommendation[];
+  notes?: string;
 };
 
 export type GoogleTokens = {

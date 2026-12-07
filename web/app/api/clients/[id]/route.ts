@@ -20,6 +20,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!client) return NextResponse.json({ error: "ikke fundet" }, { status: 404 });
   const body = await req.json();
   if (body.gscProperty !== undefined) client.gscProperty = body.gscProperty;
+  if (body.notes !== undefined) client.notes = body.notes;
   await saveClient(client);
   return NextResponse.json(client);
 }
