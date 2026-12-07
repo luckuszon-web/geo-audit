@@ -1,1 +1,0 @@
-{"version":1,"functions":{"/api/clients/[id]/audit":{"maxDuration":60},"/api/audit":{"maxDuration":60},"/api/clients/[id]/generate":{"maxDuration":60}}}
