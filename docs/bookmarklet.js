@@ -101,7 +101,7 @@
     adgang: { label: "Adgang",
       desc: "AI-crawlere (GPTBot, ClaudeBot m.fl.) skal f\xf8rst og fremmest <em>have lov til</em> at bese\xf8ge og indeksere dit site. Blokeres de i <code>robots.txt</code>, ser de aldrig dit indhold. Et sitemap med opdaterede datoer fort\xe6ller AI-motorer hvilke sider der er vigtige og hvorn\xe5r de sidst er \xe6ndret. Et forkert canonical-tag er kritisk: det fort\xe6ller s\xf8gemaskiner at en <em>anden</em> side er originalen, s\xe5 dit eget indhold ignoreres som kopi." },
     forstaaelse: { label: "Forst\xe5else",
-      desc: "AI-motorer bygger en model af verden baseret p\xe5 kendte <em>entiteter</em> — virksomheder, personer, steder. Schema-markup (JSON-LD) er den direkte vej til at fort\xe6lle en AI hvem du er. <code>sameAs</code>-links til CVR, LinkedIn og Google Business hj\xe6lper AI med at bekr\xe6fte din identitet. <strong>Entitets-t\xe6thed</strong> m\xe5ler hvor mange navngivne entiteter der optr\xe6der per 100 ord — lav t\xe6thed giver AI lidt at holde fast i." },
+      desc: "AI-motorer bygger en model af verden baseret p\xe5 kendte <em>entiteter</em> — virksomheder, personer, steder. Schema-markup (JSON-LD) er den direkte vej til at fort\xe6lle en AI hvem du er. <code>sameAs</code>-links til CVR, LinkedIn og Google Business hj\xe6lper AI med at bekr\xe6fte din identitet.<br><br><strong>Entitets-t\xe6thed</strong> handler ikke om at gentage de samme ord mange gange, men om at <em>d\xe6kke de relaterede begreber</em> en l\xe6ser forventer i en komplet tekst om emnet. Skriver du om “kaffe”, b\xf8r du naturligt ber\xf8re “espresso”, “bryggemetode” og “br\xe6nding”. Spejl dybden fra de sider der allerede ranker \xf8verst p\xe5 dit s\xf8geord — bruger de mange fagbegreber og lokationer, b\xf8r du ogs\xe5. Tommelfingerregel: <em>”Har jeg n\xe6vnt alle vigtige personer, steder og begreber en l\xe6ser forventer i en komplet guide om dette emne?”</em>" },
     citerbarhed: { label: "Citerbarhed",
       desc: "N\xe5r en bruger sp\xf8rger en AI, tr\xe6kker den svar fra sider der <em>matcher sp\xf8rgsm\xe5lets form</em>. Overskrifter formuleret som sp\xf8rgsm\xe5l (\xf8ger chancen for direkte citat). Konkrete tal giver AI noget pr\xe6cist at citere. Et FAQ-schema markerer direkte at du besvarer specifikke sp\xf8rgsm\xe5l. Links til eksterne kilder som brancheforeninger st\xe6rker trv\xe6rdighed." },
     dybde: { label: "Dybde",
@@ -286,7 +286,7 @@
     if (!h.phone) add(2, "forstaaelse", "Intet telefonnummer i HTML — NAP-konsistens er prim\xe6rt signal til at bekr\xe6fte lokal virksomhed");
     if (!h.cvr) add(3, "forstaaelse", "CVR-nummer mangler — st\xe6rkeste enkelt-signal for at en dansk virksomhed er reel og verificerbar");
     const avgEntityDensity = Math.round(allp.reduce(function (s, p) { return s + (p.entityDensity || 0); }, 0) / allp.length);
-    if (avgEntityDensity < 3) add(2, "forstaaelse", "Lav entitets-t\xe6thed (" + avgEntityDensity + " navngivne entiteter per 100 ord) — tilf\xf8j produktnavne, stednavne og titler s\xe5 AI har noget pr\xe6cist at citere");
+    if (avgEntityDensity < 3) add(2, "forstaaelse", "F\xe5 navngivne entiteter i teksten — sp\xf8rg dig selv: har du n\xe6vnt alle de fagbegreber, steder og relaterede emner en l\xe6ser forventer i en komplet guide om dette emne? D\xe6kning er vigtigere end gentagelse.");
     let c = 0;
     const qh = allp.reduce(function (s, p) { return s + p.questionHeadings; }, 0);
     c += Math.min(qh, 6);
@@ -416,9 +416,10 @@
   /* ── main render ──────────────────────────────────────────── */
   function render(r, d, url) {
     window._geo._reportMd = buildMarkdown(r, url);
-    const entityMetric = '<div class="geo-metric"><span>Entitets-t\xe6thed</span>'
+    const entityMetric = '<div class="geo-metric"><span>Navngivne entiteter (indikatorsignal)</span>'
       + '<span class="geo-metric-val ' + (r.avgEntityDensity < 3 ? "geo-red" : r.avgEntityDensity < 6 ? "geo-amber" : "geo-green") + '">'
-      + r.avgEntityDensity + ' per 100 ord</span></div>';
+      + r.avgEntityDensity + ' per 100 ord</span></div>'
+      + '<div style="font-size:11px;color:#94a3b8;padding:4px 0 6px">D\xe6kning af relaterede begreber t\xe6ller mere end antal — se beskrivelsen for tommelfingerregel.</div>';
 
     document.getElementById("geo-body").innerHTML =
       '<div class="geo-intro">Scorer hvor godt dit site kan blive <strong>fundet, forst\xe5et og citeret</strong> af AI-s\xf8gemaskiner som ChatGPT, Perplexity og Claude. Fire s\xf8jler, 25 point hver.</div>'
