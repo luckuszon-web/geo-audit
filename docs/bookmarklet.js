@@ -83,6 +83,8 @@
     .geo-export-btn.ok{background:#059669}
     .geo-warn{font-size:11px;color:#92400e;background:#fffbeb;border-radius:6px;
       padding:6px 9px;margin-top:6px;line-height:1.5}
+    .geo-legend{font-size:11px;color:#64748b;margin:0 0 10px;padding:5px 9px;background:#f8fafc;border-radius:7px;display:flex;gap:14px;align-items:center}
+    .geo-analyzed-url{font-size:11px;color:#64748b;padding:2px 0;word-break:break-all}
   `;
   const style = document.createElement("style");
   style.textContent = css;
@@ -114,6 +116,10 @@
 
   async function collect() {
     const host = location.host.replace(/^www\./, "");
+    const progress = function (msg) {
+      const b = document.getElementById("geo-body");
+      if (b) b.innerHTML = '<div class="geo-spin">' + msg + '</div>';
+    };
     const get = async function (p) {
       try {
         const r = await fetch(p, { redirect: "follow", cache: "no-store" });
@@ -122,6 +128,7 @@
     };
 
     const rb = await get("/robots.txt");
+    progress("robots.txt ✓ — Henter sitemap…");
     const groups = []; let cur = null;
     if (rb.status === 200) for (const raw of rb.text.split(/\r?\n/)) {
       const l = raw.replace(/#.*/, "").trim(); if (!l) continue;
@@ -148,8 +155,10 @@
     let s = await get("/sitemap.xml"), p = { locs: [], lm: 0 };
     if (s.status === 200) { p = parseSm(s.text); if (p.idx && p.locs[0]) { const sub = await get(p.locs[0]); if (sub.status === 200) p = parseSm(sub.text); } }
     const crossHost = [...smDecl, ...p.locs].some(function (u) { try { return new URL(u).host.replace(/^www\./, "") !== host; } catch (e) { return false; } });
+    progress("Sitemap ✓ — Henter llms.txt…");
 
     const llmsR = await get("/llms.txt");
+    progress("llms.txt ✓ — Analyserer forside…");
     const llmsData = parseLlmsTxt(llmsR, p.locs, host, location.origin);
 
     const analyze = function (html, url) {
@@ -191,14 +200,22 @@
 
     const home = await get("/");
     const homeA = analyze(home.text, home.url || location.href);
+    progress("Forside ✓ — Analyserer undersider…");
     const pages = [];
-    for (const u of p.locs.filter(function (u) { try { const x = new URL(u); return x.host.replace(/^www\./, "") === host && x.pathname !== "/"; } catch (e) { return false; } }).slice(0, 5)) {
-      const r = await get(u); if (r.status === 200) pages.push(analyze(r.text, u));
+    const analyzedUrls = [home.url || location.href];
+    const subCandidates = p.locs.filter(function (u) { try { const x = new URL(u); return x.host.replace(/^www\./, "") === host && x.pathname !== "/"; } catch (e) { return false; } }).slice(0, 5);
+    for (const u of subCandidates) {
+      const r = await get(u);
+      if (r.status === 200) {
+        pages.push(analyze(r.text, u));
+        analyzedUrls.push(u);
+        progress("Underside " + pages.length + "/" + subCandidates.length + " ✓…");
+      }
     }
     return { origin: location.origin, robots: { status: rb.status }, aiBotsBlocked: AI_BOTS.filter(blocked),
       sitemap: { status: s.status, urls: p.locs.length, withLastmod: p.lm, crossHost },
       llmsTxt: llmsR.status === 200, llmsData,
-      canonicalHost: homeA.canonicalHost, badAlt: homeA.badAlt, home: homeA, pages };
+      canonicalHost: homeA.canonicalHost, badAlt: homeA.badAlt, home: homeA, pages, analyzedUrls };
   }
 
   /* ── llms.txt validator + generator ──────────────────────── */
@@ -416,6 +433,15 @@
   /* ── main render ──────────────────────────────────────────── */
   function render(r, d, url) {
     window._geo._reportMd = buildMarkdown(r, url);
+    const legendHtml = '<div class="geo-legend">'
+      + '<span><span class="geo-p1">P1</span> Kritisk</span>'
+      + '<span><span class="geo-p2">P2</span> Vigtig</span>'
+      + '<span><span class="geo-p3">P3</span> Anbefalet</span>'
+      + '</div>';
+    const analyzedHtml = d.analyzedUrls && d.analyzedUrls.length
+      ? '<div class="geo-findings-head" style="margin-top:10px">Analyserede sider</div>'
+        + d.analyzedUrls.map(function (u) { return '<div class="geo-analyzed-url">✓ ' + u + '</div>'; }).join("")
+      : "";
     const entityMetric = '<div class="geo-metric"><span>Navngivne entiteter (indikatorsignal)</span>'
       + '<span class="geo-metric-val ' + (r.avgEntityDensity < 3 ? "geo-red" : r.avgEntityDensity < 6 ? "geo-amber" : "geo-green") + '">'
       + r.avgEntityDensity + ' per 100 ord</span></div>'
@@ -428,10 +454,11 @@
       + (r.llmsTxt ? '<div class="geo-llms">✓ llms.txt fundet</div>' : "")
       + '</div><div class="geo-score ' + scoreClass(r.total) + '">' + r.total
       + '<span style="font-size:14px;font-weight:400;color:#94a3b8">/100</span></div></div>'
+      + legendHtml
       + catSection("adgang",      r.adgang,      25, r.findings)
       + catSection("forstaaelse", r.forstaaelse, 25, r.findings, entityMetric)
       + catSection("citerbarhed", r.citerbarhed, 25, r.findings)
-      + catSection("dybde",       r.dybde,       25, r.findings)
+      + catSection("dybde",       r.dybde,       25, r.findings, analyzedHtml)
       + llmsSection(d.llmsData)
       + '<div class="geo-cat" id="geo-gap-cat">'
       + '<div class="geo-cat-head" onclick="window._geo.toggle(this)">'
