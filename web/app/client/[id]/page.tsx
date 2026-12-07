@@ -121,6 +121,35 @@ function RecCard({ rec, clientId, onUpdate }: { rec: Recommendation; clientId: s
   );
 }
 
+type CompetitorResult = {
+  client: { name: string; url: string; total: number; adgang: number; forstaaelse: number; citerbarhed: number; dybde: number; llmsTxt: boolean };
+  competitor: { url: string; total: number; adgang: number; forstaaelse: number; citerbarhed: number; dybde: number; llmsTxt: boolean; findings: [1|2|3, string][] };
+};
+
+function Sparkline({ scores }: { scores: number[] }) {
+  if (scores.length < 2) return null;
+  const w = 120, h = 32, pad = 4;
+  const min = Math.min(...scores), max = Math.max(...scores);
+  const range = max - min || 1;
+  const pts = scores.map((s, i) => {
+    const x = pad + (i / (scores.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((s - min) / range) * (h - pad * 2);
+    return `${x},${y}`;
+  }).join(" ");
+  const last = scores.at(-1)!;
+  const color = last >= 70 ? "#10b981" : last >= 40 ? "#f59e0b" : "#ef4444";
+  return (
+    <svg width={w} height={h} className="overflow-visible">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {scores.map((s, i) => {
+        const x = pad + (i / (scores.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((s - min) / range) * (h - pad * 2);
+        return <circle key={i} cx={x} cy={y} r="2.5" fill={color} />;
+      })}
+    </svg>
+  );
+}
+
 export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [client, setClient] = useState<Client | null>(null);
@@ -128,6 +157,12 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
   const [auditRunning, setAuditRunning] = useState(false);
   const [gscRunning, setGscRunning] = useState(false);
   const [genRunning, setGenRunning] = useState(false);
+  const [llmsRunning, setLlmsRunning] = useState(false);
+  const [llmsTxt, setLlmsTxt] = useState<string | null>(null);
+  const [llmsCopied, setLlmsCopied] = useState(false);
+  const [competitorUrl, setCompetitorUrl] = useState("");
+  const [compRunning, setCompRunning] = useState(false);
+  const [compResult, setCompResult] = useState<CompetitorResult | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   async function load() {
@@ -171,6 +206,32 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
     setGenRunning(false);
   }
 
+  async function generateLlmsTxt() {
+    setLlmsRunning(true);
+    setLlmsTxt(null);
+    const r = await fetch(`/api/clients/${id}/llms-txt`, { method: "POST" });
+    const data = await r.json();
+    if (data.ok) setLlmsTxt(data.content);
+    else flash("err", data.error ?? "llms.txt generering fejlede");
+    setLlmsRunning(false);
+  }
+
+  async function runCompetitor(e: React.FormEvent) {
+    e.preventDefault();
+    if (!competitorUrl) return;
+    setCompRunning(true);
+    setCompResult(null);
+    const r = await fetch(`/api/clients/${id}/competitor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ competitorUrl }),
+    });
+    const data = await r.json();
+    if (data.ok) setCompResult(data);
+    else flash("err", data.error ?? "Konkurrentanalyse fejlede");
+    setCompRunning(false);
+  }
+
   async function updateRec() { await load(); }
 
   if (loading) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400">Indlæser…</div>;
@@ -201,6 +262,12 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               loading={genRunning}
               onClick={generateFAQs}
               variant="primary"
+            />
+            <ActionBtn
+              label="Generer llms.txt"
+              loading={llmsRunning}
+              onClick={generateLlmsTxt}
+              variant="success"
             />
           </div>
         </div>
@@ -255,7 +322,10 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
             {/* Score-historik */}
             {client.audits.length > 1 && (
               <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-                <h2 className="font-semibold text-slate-800 mb-3">Historik</h2>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="font-semibold text-slate-800">Historik</h2>
+                  <Sparkline scores={client.audits.map(a => a.total)} />
+                </div>
                 <div className="space-y-1">
                   {[...client.audits].reverse().map((a, i, arr) => {
                     const prev = arr[i + 1];
@@ -372,6 +442,107 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
                     </details>
                   )}
                 </div>
+              )}
+            </div>
+            {/* llms.txt generator */}
+            {llmsTxt && (
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="font-semibold text-slate-800">llms.txt udkast</h2>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(llmsTxt);
+                      setLlmsCopied(true);
+                      setTimeout(() => setLlmsCopied(false), 2000);
+                    }}
+                    className="rounded-lg border border-slate-200 text-slate-500 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 transition-colors"
+                  >
+                    {llmsCopied ? "Kopieret ✓" : "Kopier"}
+                  </button>
+                </div>
+                <pre className="text-xs text-slate-600 bg-slate-50 rounded-lg p-4 whitespace-pre-wrap font-mono leading-relaxed overflow-auto max-h-80">
+                  {llmsTxt}
+                </pre>
+                <p className="text-xs text-slate-400 mt-2">Upload til <span className="font-mono">{client.url}/llms.txt</span></p>
+              </div>
+            )}
+
+            {/* Konkurrent-analyse */}
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+              <h2 className="font-semibold text-slate-800 mb-3">Sammenlign med konkurrent</h2>
+              <form onSubmit={runCompetitor} className="flex gap-2 mb-4">
+                <input
+                  type="text"
+                  placeholder="https://konkurrent.dk"
+                  value={competitorUrl}
+                  onChange={e => setCompetitorUrl(e.target.value)}
+                  className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                />
+                <button
+                  type="submit"
+                  disabled={compRunning || !competitorUrl || !client.audits.length}
+                  className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white font-medium rounded-lg px-4 py-2 text-sm transition-colors whitespace-nowrap"
+                >
+                  {compRunning ? "Analyserer…" : "Analyser"}
+                </button>
+              </form>
+
+              {compResult && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-100">
+                        <th className="text-left py-2 text-xs font-medium text-slate-400">Kategori</th>
+                        <th className="text-center py-2 text-xs font-medium text-indigo-600">{compResult.client.name}</th>
+                        <th className="text-center py-2 text-xs font-medium text-slate-500 max-w-[120px] truncate">{compResult.competitor.url.replace(/^https?:\/\/(www\.)?/, "")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        ["Total GEO score", compResult.client.total, compResult.competitor.total, 100],
+                        ["Adgang", compResult.client.adgang, compResult.competitor.adgang, 25],
+                        ["Forståelse", compResult.client.forstaaelse, compResult.competitor.forstaaelse, 25],
+                        ["Citerbarhed", compResult.client.citerbarhed, compResult.competitor.citerbarhed, 25],
+                        ["Dybde", compResult.client.dybde, compResult.competitor.dybde, 25],
+                      ].map(([label, cv, compv, max]) => (
+                        <tr key={label as string} className="border-b border-slate-50">
+                          <td className="py-2.5 text-slate-500 text-xs">{label as string}</td>
+                          <td className="py-2.5 text-center">
+                            <span className={`font-semibold ${(cv as number) > (compv as number) ? "text-emerald-600" : (cv as number) < (compv as number) ? "text-red-500" : "text-slate-600"}`}>
+                              {cv as number}/{max as number}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-center">
+                            <span className={`font-semibold ${(compv as number) > (cv as number) ? "text-emerald-600" : (compv as number) < (cv as number) ? "text-red-500" : "text-slate-600"}`}>
+                              {compv as number}/{max as number}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="border-b border-slate-50">
+                        <td className="py-2.5 text-slate-500 text-xs">llms.txt</td>
+                        <td className="py-2.5 text-center text-xs">{compResult.client.llmsTxt ? "✓" : "—"}</td>
+                        <td className="py-2.5 text-center text-xs">{compResult.competitor.llmsTxt ? "✓" : "—"}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  {compResult.competitor.findings.length > 0 && (
+                    <details className="mt-3">
+                      <summary className="text-xs text-slate-400 cursor-pointer">Konkurrentens svagheder ({compResult.competitor.findings.length})</summary>
+                      <ul className="mt-2 space-y-1">
+                        {compResult.competitor.findings.slice(0, 5).map((f, i) => (
+                          <li key={i} className="text-xs text-slate-500 flex gap-2">
+                            <span className={`font-bold shrink-0 ${f[0] === 1 ? "text-red-500" : f[0] === 2 ? "text-amber-500" : "text-slate-400"}`}>P{f[0]}</span>
+                            {f[1]}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+              {!client.audits.length && (
+                <p className="text-xs text-slate-400">Kør en GEO audit på klienten først</p>
               )}
             </div>
           </div>
