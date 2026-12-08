@@ -4,7 +4,12 @@ let _client: ReturnType<typeof createClient> | null = null;
 
 async function getRedis() {
   if (!_client) {
-    _client = createClient({ url: process.env.REDIS_URL });
+    const url = process.env.REDIS_URL ?? "";
+    const tls = !url.includes("localhost") && !url.includes("127.0.0.1");
+    _client = createClient({
+      url,
+      socket: tls ? { tls: true, rejectUnauthorized: false } : undefined,
+    });
     _client.on("error", () => { _client = null; });
     await _client.connect();
   }
