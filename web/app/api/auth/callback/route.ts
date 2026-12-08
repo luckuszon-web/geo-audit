@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
     await exchangeCode(code);
     return NextResponse.redirect(new URL("/?gsc=ok", req.url));
   } catch (e) {
+    const msg = encodeURIComponent((e as Error).message ?? "unknown");
     console.error("OAuth callback fejl:", e);
-    return NextResponse.redirect(new URL("/?gsc=error", req.url));
+    return NextResponse.redirect(new URL(`/?gsc=error&detail=${msg}`, req.url));
   }
 }
