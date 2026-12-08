@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    await exchangeCode(code);
+    const redirectUri = `${req.nextUrl.origin}/api/auth/callback`;
+    await exchangeCode(code, redirectUri);
     return NextResponse.redirect(new URL("/?gsc=ok", req.url));
   } catch (e) {
     const msg = encodeURIComponent((e as Error).message ?? "unknown");

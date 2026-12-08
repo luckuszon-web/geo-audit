@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAuthUrl } from "@/lib/gsc";
 
-export function GET() {
-  return NextResponse.redirect(getAuthUrl());
+export function GET(req: NextRequest) {
+  return NextResponse.redirect(getAuthUrl(req.nextUrl.origin));
 }

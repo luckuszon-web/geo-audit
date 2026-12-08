@@ -68,10 +68,11 @@ export function detectGSCProperty(url: string, properties: string[]): string | n
   } catch { return null; }
 }
 
-export function getAuthUrl(): string {
+export function getAuthUrl(appOrigin: string): string {
+  const redirectUri = `${appOrigin}/api/auth/callback`;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
-    redirect_uri: process.env.GOOGLE_REDIRECT_URI!,
+    redirect_uri: redirectUri,
     response_type: "code",
     scope: "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/userinfo.email",
     access_type: "offline",
@@ -80,14 +81,14 @@ export function getAuthUrl(): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-export async function exchangeCode(code: string): Promise<void> {
+export async function exchangeCode(code: string, redirectUri: string): Promise<void> {
   const r = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
-      redirect_uri: process.env.GOOGLE_REDIRECT_URI!,
+      redirect_uri: redirectUri,
       client_id: process.env.GOOGLE_CLIENT_ID!,
       client_secret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
