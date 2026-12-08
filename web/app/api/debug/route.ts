@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { getClients } from "@/lib/db";
 
 export async function GET() {
-  const url = process.env.REDIS_URL ?? "(not set)";
-  const urlMasked = url.length > 10 ? url.slice(0, 15) + "***" : url;
+  const redisUrl = process.env.REDIS_URL ?? "(not set)";
+  const redisUrlMasked = redisUrl.length > 10 ? redisUrl.slice(0, 15) + "***" : redisUrl;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI ?? "(not set)";
+  const clientId = process.env.GOOGLE_CLIENT_ID ? process.env.GOOGLE_CLIENT_ID.slice(0, 12) + "***" : "(not set)";
 
+  let redis = "untested";
+  let redisError = "";
   try {
     await getClients();
-    return NextResponse.json({ redis: "ok", url: urlMasked });
+    redis = "ok";
   } catch (e) {
-    return NextResponse.json({ redis: "error", url: urlMasked, error: (e as Error).message }, { status: 500 });
+    redis = "error";
+    redisError = (e as Error).message;
   }
+
+  return NextResponse.json({ redis, redisUrl: redisUrlMasked, redisError, redirectUri, clientId });
 }
