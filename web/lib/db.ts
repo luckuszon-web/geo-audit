@@ -1,9 +1,27 @@
-import { Redis } from "@upstash/redis";
+import { createClient } from "redis";
 
-const kv = new Redis({
-  url: (process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL)!,
-  token: (process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN)!,
-});
+let _client: ReturnType<typeof createClient> | null = null;
+
+async function getRedis() {
+  if (!_client) {
+    _client = createClient({ url: process.env.REDIS_URL });
+    _client.on("error", () => { _client = null; });
+    await _client.connect();
+  }
+  return _client;
+}
+
+const kv = {
+  async get<T>(key: string): Promise<T | null> {
+    const r = await getRedis();
+    const val = await r.get(key);
+    return val ? JSON.parse(val) : null;
+  },
+  async set(key: string, value: unknown): Promise<void> {
+    const r = await getRedis();
+    await r.set(key, JSON.stringify(value));
+  },
+};
 
 export type AuditResult = {
   date: string;
