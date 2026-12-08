@@ -4,13 +4,19 @@ let _client: ReturnType<typeof createClient> | null = null;
 
 async function getRedis() {
   if (!_client) {
-    const url = process.env.REDIS_URL ?? "";
-    const tls = !url.includes("localhost") && !url.includes("127.0.0.1");
-    _client = createClient({
-      url,
-      socket: tls ? { tls: true, rejectUnauthorized: false } : undefined,
+    const rawUrl = process.env.REDIS_URL ?? "";
+    // Redis Cloud requires TLS — upgrade redis:// to rediss:// for non-local connections
+    const url =
+      rawUrl.startsWith("redis://") &&
+      !rawUrl.includes("localhost") &&
+      !rawUrl.includes("127.0.0.1")
+        ? rawUrl.replace("redis://", "rediss://")
+        : rawUrl;
+    _client = createClient({ url });
+    _client.on("error", (err) => {
+      console.error("Redis client error:", err);
+      _client = null;
     });
-    _client.on("error", () => { _client = null; });
     await _client.connect();
   }
   return _client;
